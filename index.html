@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ISSF 10m Final Program (Web & Display)</title>
+    <style>
+        :root { --primary-color: #2196f3; }
+        body { font-family: 'Malgun Gothic', sans-serif; margin: 20px; background-color: #f8f9fa; color: #333; }
+        h2, h3 { margin-top: 0; }
+        
+        .controls { margin-bottom: 20px; display: flex; gap: 10px; }
+        button { padding: 12px 24px; font-size: 16px; font-weight: bold; cursor: pointer; border: none; border-radius: 6px; transition: all 0.2s; }
+        .btn-practice { background-color: #e0e0e0; color: #333; }
+        .btn-practice.active { background-color: #90ee90; color: #000; }
+        .btn-player { background-color: #2196f3; color: white; }
+        .btn-player:hover { background-color: #0b7dda; }
+        
+        /* 테이블/입력창 스타일 영역 */
+        .table-container { background: white; padding: 15px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); margin-bottom: 30px; overflow-x: auto; }
+        table { border-collapse: collapse; width: 100%; min-width: 1000px; }
+        th, td { border: 1px solid #dee2e6; padding: 10px 6px; text-align: center; font-size: 15px; }
+        th { background-color: #f1f3f5; font-weight: bold; }
+        .practice-highlight { background-color: #e0ffff !important; }
+        .hidden { display: none !important; }
+        
+        input[type="text"], input[type="password"] { text-align: center; font-size: 15px; font-weight: bold; background: transparent; }
+        input[type="text"] { width: 90%; border: none; padding: 6px 0; }
+        input[type="text"]:focus { background-color: #fffde7; outline: 2px solid var(--primary-color); border-radius: 4px; }
+        .read-only { background-color: #f1f3f5; color: #495057; cursor: not-allowed; }
+
+        /* 📺 전광판 대시보드 스킨 부문 */
+        .display-board { background: white; padding: 30px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); border: 1px solid #e9ecef; }
+        .display-title { text-align: center; font-size: 28px; font-weight: bold; letter-spacing: 2px; margin-bottom: 5px; }
+        .display-time { text-align: right; font-size: 16px; font-weight: bold; color: #666; margin-bottom: 15px; padding-right: 10px; }
+        
+        .scoreboard { width: 100%; border-collapse: collapse; background: white; }
+        .scoreboard th { background: #fff; border-bottom: 2px solid #000; padding: 12px 5px; font-size: 16px; font-weight: bold; color: black; }
+        .scoreboard td { border-bottom: 1px solid #dee2e6; padding: 8px 4px; height: 95px; font-size: 16px; font-weight: bold; vertical-align: top; }
+        
+        .series-box { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; font-size: 13px; font-weight: bold; height: 100%; }
+        .series-sum { font-size: 14px; color: #000; margin-bottom: 2px; border-bottom: 1px solid #ddd; width: 80%; text-align: center; }
+        .series-detail { color: #555; font-size: 12px; line-height: 1.2; }
+        .total-score { font-size: 18px; color: #000; }
+        .gap-score { font-size: 17px; color: #d32f2f; }
+
+        /* 👥 선수 입력 모달 팝업 스타일 */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: flex; justify-content: center; align-items: center; z-index: 1000; visibility: hidden; opacity: 0; transition: all 0.3s; }
+        .modal-overlay.active { visibility: visible; opacity: 1; }
+        .modal-content { background: white; padding: 25px; border-radius: 8px; width: 500px; max-width: 90%; box-shadow: 0 10px 25px rgba(0,0,0,0.2); }
+        .modal-content table { min-width: unset; width: 100%; margin-bottom: 15px; }
+        .modal-content input[type="text"] { border: 1px solid #ccc; background: #fff; padding: 4px; border-radius: 4px; width: 85%; }
+        .modal-buttons { display: flex; justify-content: flex-end; gap: 10px; }
+        .btn-close { background-color: #6c757d; color: white; }
+
+        /* 🔒 [보안 추가] 프로그램 기동 전 전체 화면 차단 암막 레이어 */
+        #authGate { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #1a1a1a; display: flex; justify-content: center; align-items: center; z-index: 9999; }
+        .auth-box { background: #fff; padding: 40px; border-radius: 12px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.5); width: 360px; }
+        .auth-box h3 { margin-bottom: 20px; color: #222; font-size: 20px; }
+        .auth-box input[type="password"] { width: 80%; padding: 12px; font-size: 18px; border: 2px solid #ddd; border-radius: 6px; margin-bottom: 20px; outline: none; letter-spacing: 4px; }
+        .auth-box input[type="password"]:focus { border-color: var(--primary-color); }
+        .btn-auth { background-color: #222; color: #fff; width: 88%; padding: 12px; font-size: 16px; }
+        .btn-auth:hover { background-color: #444; }
+    </style>
+</head>
+<body oncontextmenu="return false" onselectstart="return false" ondragstart="return false">
+
+    <div id="authGate">
+        <div class="auth-box">
+            <h3>🔒 ISSF 10m 결선 프로그램</h3>
+            <p style="font-size:13px; color:#666; margin-top:-10px; margin-bottom:20px;">인증키(패스워드)를 입력하세요.</p>
+            <input type="password" id="gateKey" placeholder="••••" onkeydown="if(event.key==='Enter') verifyGateKey()">
+            <br>
+            <button class="btn-auth" onclick="verifyGateKey()">인증 및 프로그램 시작</button>
+        </div>
+    </div>
+
+    <h2>🛠️ ISSF 10m 결선 프로그램 - Made By Kim Hakgi</h2>
+    
+    <div class="controls">
+        <button id="btnMode" class="btn-practice" onclick="toggleMode()">연습버전</button>
+        <button class="btn-player" onclick="openPlayerModal()">선수입력</button>
+    </div>
+
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr id="headerRow">
+                    <th style="width: 55px;">순위</th>
+                    <th style="width: 55px;">사대</th>
+                    <th style="width: 150px;">소속</th>
+                    <th style="width: 130px;">성명</th>
+                    <th style="width: 80px;">합계</th>
+                </tr>
+            </thead>
+            <tbody id="gridBody"></tbody>
+        </table>
+    </div>
+
+    <div class="display-board">
+        <div class="display-title">&lt; 결 선 결 과 &gt;</div>
+        <div id="displayTime" class="display-time"></div>
+        
+        <table class="scoreboard">
+            <thead>
+                <tr id="displayHeaderRow">
+                    <th style="width: 70px;">순위</th>
+                    <th style="width: 70px;">사대</th>
+                    <th style="width: 150px;">소속</th>
+                    <th style="width: 130px;">성명</th>
+                    <th style="width: 112px;">점수</th>
+                    <th style="width: 106px;">점수차</th>
+                </tr>
+            </thead>
+            <tbody id="displayBody"></tbody>
+        </table>
+    </div>
+
+    <div id="playerModal" class="modal-overlay">
+        <div class="modal-content">
+            <h3>👥 선수정보 입력</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width: 20%;">사대</th>
+                        <th style="width: 40%;">소속</th>
+                        <th style="width: 40%;">성명</th>
+                    </tr>
+                </thead>
+                <tbody id="modalTableBody"></tbody>
+            </table>
+            <div class="modal-buttons">
+                <button class="btn-close" onclick="closePlayerModal()">취소</button>
+                <button class="btn-player" onclick="applyPlayerInfo()">적용</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 🔒 [보안 설정] 이곳에서 비밀번호를 변경하실 수 있습니다.
+        const ACCESS_KEY = "2326"; 
+
+        let isPracticeMode = false;
+        const lanes = ["A", "B", "C", "D", "E", "F", "G", "H"];
+        
+        const normalWidths = [118, 118, 104, 104, 104, 104, 104, 104, 104];
+        const normalHeaders = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
+        const practiceWidths = [140, 140, 98, 98, 98, 98, 98, 98, 98];
+        const practiceHeaders = ["1시리즈", "2시리즈", "3", "4", "5", "6", "7", "8", "9"];
+
+        // 🔒 [보안 추가] 게이트 키 검증 함수
+        function verifyGateKey() {
+            const inputKey = document.getElementById("gateKey").value;
+            if (inputKey === ACCESS_KEY) {
+                // 패스워드가 맞으면 암막 해제 후 프로그램 로드
+                document.getElementById("authGate").style.display = "none";
+                buildGrid();
+            } else {
+                alert("❌ 올바르지 않은 인증키입니다. 접근 권한이 없습니다.");
+                document.getElementById("gateKey").value = "";
+                document.getElementById("gateKey").focus();
+            }
+        }
+
+        function buildGrid() {
+            const headerRow = document.getElementById("headerRow");
+            const totalTh = headerRow.lastElementChild;
+            const displayHeaderRow = document.getElementById("displayHeaderRow");
+            const displayTotalTh = displayHeaderRow.children[4];
+
+            for (let i = 1; i <= 24; i++) {
+                const th = document.createElement("th");
+                th.id = `th-S${i}`;
+                th.innerText = i;
+                headerRow.insertBefore(th, totalTh);
+            }
+            
+            for (let i = 1; i <= 9; i++) {
+                const th = document.createElement("th");
+                th.id = `dth-S${i}`;
+                displayHeaderRow.insertBefore(th, displayTotalTh);
+            }
+
+            const tbody = document.getElementById("gridBody");
+            lanes.forEach((lane, index) => {
+                const tr = document.createElement("tr");
+                tr.id = `row-${index}`;
+                tr.innerHTML = `
+                    <td><input type="text" id="rank-${index}" class="read-only" readonly></td>
+                    <td><input type="text" value="${lane}" class="read-only" readonly></td>
+                    <td><input type="text" id="aff-${index}" class="read-only" readonly value=""></td>
+                    <td><input type="text" id="name-${index}" class="read-only" readonly value=""></td>
+                `;
+                
+                for (let shot = 1; shot <= 24; shot++) {
+                    const td = document.createElement("td");
+                    td.id = `td-${index}-S${shot}`;
+                    td.innerHTML = `<input type="text" id="input-${index}-S${shot}" oninput="recalculateAll()" onkeydown="handleEnterKey(event, ${index}, ${shot})">`;
+                    tr.appendChild(td);
+                }
+                tr.innerHTML += `<td><input type="text" id="total-${index}" class="read-only" readonly style="color: blue;"></td>`;
+                tbody.appendChild(tr);
+            });
+
+            const mBody = document.getElementById("modalTableBody");
+            lanes.forEach((lane, index) => {
+                const mTr = document.createElement("tr");
+                mTr.innerHTML = `
+                    <td><b>${lane}</b></td>
+                    <td><input type="text" id="modal-aff-${index}"></td>
+                    <td><input type="text" id="modal-name-${index}"></td>
+                `;
+                mBody.appendChild(mTr);
+            });
+
+            updateGridColumnsByMode();
+            updateDisplay();
+        }
+
+        function handleEnterKey(event, rowIndex, shotNum) {
+            if (event.key === "Enter") {
+                event.preventDefault();
+                
+                let nextRow = rowIndex + 1;
+                let nextShot = shotNum;
+
+                if (nextRow >= lanes.length) {
+                    nextRow = 0;
+                    nextShot = shotNum + 1;
+                    
+                    if (isPracticeMode) {
+                        if (nextShot === 2) nextShot = 6;
+                        else if (nextShot === 7) nextShot = 11;
+                    }
+                }
+
+                if (nextShot <= 24) {
+                    const nextInput = document.getElementById(`input-${nextRow}-S${nextShot}`);
+                    if (nextInput) {
+                        nextInput.focus();
+                        nextInput.select();
+                    }
+                }
+            }
+        }
+
+        function openPlayerModal() {
+            for(let r=0; r<lanes.length; r++) {
+                document.getElementById(`modal-aff-${r}`).value = document.getElementById(`aff-${r}`).value;
+                document.getElementById(`modal-name-${r}`).value = document.getElementById(`name-${r}`).value;
+            }
+            document.getElementById("playerModal").classList.add("active");
+        }
+
+        function closePlayerModal() {
+            document.getElementById("playerModal").classList.remove("active");
+        }
+
+        function applyPlayerInfo() {
+            for(let r=0; r<lanes.length; r++) {
+                document.getElementById(`aff-${r}`).value = document.getElementById(`modal-aff-${r}`).value.trim();
+                document.getElementById(`name-${r}`).value = document.getElementById(`modal-name-${r}`).value.trim();
+            }
+            closePlayerModal();
+            updateDisplay();
+        }
+
+        function toggleMode() {
+            isPracticeMode = !isPracticeMode;
+            const btn = document.getElementById("btnMode");
+            
+            for(let r = 0; r < lanes.length; r++) {
+                for(let shot = 1; shot <= 24; shot++) {
+                    const input = document.getElementById(`input-${r}-S${shot}`);
+                    if(input) input.value = "";
+                }
+            }
+
+            if (isPracticeMode) {
+                btn.innerText = "정식버전";
+                btn.classList.add("active");
+            } else {
+                btn.innerText = "연습버전";
+                btn.classList.remove("active");
+            }
+
+            updateGridColumnsByMode();
+            recalculateAll();
+        }
+
+        function updateGridColumnsByMode() {
+            for (let shot = 1; shot <= 24; shot++) {
+                const th = document.getElementById(`th-S${shot}`);
+                for (let r = 0; r < lanes.length; r++) {
+                    const td = document.getElementById(`td-${r}-S${shot}`);
+                    if (isPracticeMode) {
+                        if (shot === 1) { th.innerText = "1시리즈"; th.style.width = "110px"; td.classList.add("practice-highlight"); }
+                        else if (shot >= 2 && shot <= 5) { th.classList.add("hidden"); td.classList.add("hidden"); }
+                        else if (shot === 6) { th.innerText = "2시리즈"; th.style.width = "110px"; td.classList.add("practice-highlight"); }
+                        else if (shot >= 7 && shot <= 10) { th.classList.add("hidden"); td.classList.add("hidden"); }
+                        else { th.innerText = shot; th.style.width = "60px"; th.classList.remove("hidden"); td.classList.remove("hidden"); td.classList.remove("practice-highlight"); }
+                    } else {
+                        th.innerText = shot; th.style.width = "60px"; th.classList.remove("hidden"); td.classList.remove("hidden"); td.classList.remove("practice-highlight");
+                    }
+                }
+            }
+
+            const activeHeaders = isPracticeMode ? practiceHeaders : normalHeaders;
+            const activeWidths = isPracticeMode ? practiceWidths : normalWidths;
+            for(let i = 1; i <= 9; i++) {
+                const dth = document.getElementById(`dth-S${i}`);
+                dth.innerText = activeHeaders[i-1];
+                dth.style.width = `${activeWidths[i-1]}px`;
+            }
+        }
+
+        function recalculateAll() {
+            let totals = [];
+            for (let r = 0; r < lanes.length; r++) {
+                let total = 0;
+                if (isPracticeMode) {
+                    total += getCellValue(r, 1); total += getCellValue(r, 6);
+                    for (let shot = 11; shot <= 24; shot++) total += getCellValue(r, shot);
+                } else {
+                    for (let shot = 1; shot <= 24; shot++) total += getCellValue(r, shot);
+                }
+                total = Math.round(total * 10) / 10;
+                document.getElementById(`total-${r}`).value = total > 0 ? total.toFixed(1) : "";
+                totals.push({ rowIndex: r, total: total });
+            }
+
+            let sorted = [...totals].sort((a, b) => b.total - a.total || a.rowIndex - b.rowIndex);
+            sorted.forEach((item, index) => {
+                document.getElementById(`rank-${item.rowIndex}`).value = item.total > 0 ? (index + 1) : "";
+            });
+
+            updateDisplay();
+        }
+
+        function getCellValue(rowIndex, shotNum) {
+            const val = document.getElementById(`input-${rowIndex}-S${shotNum}`).value;
+            const parsed = parseFloat(val);
+            return isNaN(parsed) ? 0 : parsed;
+        }
+
+        function updateDisplay() {
+            const now = new Date();
+            document.getElementById("displayTime").innerText = 
+                `${now.getFullYear()}.${String(now.getMonth()+1).padStart(2,'0')}.${String(now.getDate()).padStart(2,'0')}      ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+
+            let list = [];
+            for(let r=0; r<lanes.length; r++) {
+                let scores = [];
+                for(let shot=1; shot<=24; shot++) {
+                    scores.push(getCellValue(r, shot));
+                }
+                const totalVal = parseFloat(document.getElementById(`total-${r}`).value) || 0;
+                const rankVal = parseInt(document.getElementById(`rank-${r}`).value) || 999;
+
+                list.push({
+                    lane: lanes[r],
+                    affiliation: document.getElementById(`aff-${r}`).value.trim(),
+                    name: document.getElementById(`name-${r}`).value.trim(),
+                    scores: scores,
+                    total: totalVal,
+                    rank: rankVal,
+                    originalIndex: r
+                });
+            }
+
+            list.sort((a, b) => a.rank - b.rank || a.lane.localeCompare(b.lane));
+
+            const dBody = document.getElementById("displayBody");
+            dBody.innerHTML = "";
+
+            let previousTotal = null;
+
+            list.forEach((c) => {
+                const tr = document.createElement("tr");
+                
+                let html = `
+                    <td style="padding-top: 13px;">${c.rank === 999 ? "" : c.rank}</td>
+                    <td style="padding-top: 13px;">${c.lane}</td>
+                    <td style="text-align:left; padding-left:10px; padding-top: 13px;">${c.affiliation}</td>
+                    <td style="text-align:left; padding-left:10px; padding-top: 13px;">${c.name}</td>
+                `;
+
+                for(let sIdx = 1; sIdx <= 9; sIdx++) {
+                    let idxs = [];
+                    if(sIdx === 1) idxs = [0, 1, 2, 3, 4];
+                    else if(sIdx === 2) idxs = [5, 6, 7, 8, 9];
+                    else idxs = [10 + (sIdx - 3) * 2, 10 + (sIdx - 3) * 2 + 1];
+
+                    let details = [];
+                    let sum = 0;
+                    idxs.forEach(idx => {
+                        let val = c.scores[idx];
+                        if (val > 0) {
+                            if(isPracticeMode && ((idx >= 1 && idx <= 4) || (idx >= 6 && idx <= 9))) {
+                                // 패싱
+                            } else {
+                                details.push(val.toFixed(1));
+                                sum += val;
+                            }
+                        }
+                    });
+
+                    html += `<td>`;
+                    if(details.length > 0 && sum > 0) {
+                        html += `<div class="series-box">`;
+                        html += `<div class="series-sum">${sum.toFixed(1)}</div>`;
+                        details.forEach(d => {
+                            html += `<div class="series-detail">${d}</div>`;
+                        });
+                        html += `</div>`;
+                    }
+                    html += `</td>`;
+                }
+
+                let gapText = "-";
+                if(c.total > 0) {
+                    if(previousTotal !== null) {
+                        gapText = (previousTotal - c.total).toFixed(1);
+                    }
+                    previousTotal = c.total;
+                }
+
+                html += `
+                    <td class="total-score" style="padding-top: 13px;">${c.total > 0 ? c.total.toFixed(1) : ""}</td>
+                    <td class="gap-score" style="padding-top: 13px;">${c.total > 0 ? gapText : ""}</td>
+                `;
+                tr.innerHTML = html;
+                dBody.appendChild(tr);
+            });
+        }
+
+        // 🔒 원래 있던 window.onload = buildGrid; 를 제거하고 게이트 대기 상태로 유지합니다.
+        window.onload = function() {
+            document.getElementById("gateKey").focus();
+        };
+    </script>
+</body>
+</html>
